@@ -1,6 +1,7 @@
 package com.chapple.allcrash;
 
 import io.netty.buffer.ByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -31,13 +32,16 @@ public class ConfigSyncPacket implements CustomPacketPayload {
     }
 
     public static void handle(ConfigSyncPacket packet, IPayloadContext context) {
-        // 处理器默认在主线程执行（PayloadRegistrar 会将其包装为 MainThreadPayloadHandler）
+        // 注意：NeoForge 会在 NetworkRegistry.guard 中吞掉 handler 抛出的异常（只记日志），
+        // 因此这里不能直接 throw。检测到禁用模组时主动断开连接，
+        // Minecraft 会把断开原因显示在连接失败界面（DisconnectedScreen），游戏不关闭。
         AllCrash.LOGGER.info("Received ConfigSyncPacket on client side!");
 
         List<String> serverList = packet.crashModList;
         for (String modId : serverList) {
             if (ModList.get().isLoaded(modId)) {
-                throw new RuntimeException("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.(" + modId + " is loaded)");
+                context.disconnect(Component.literal("Never gonna give you up, never gonna let you down, Never gonna run around and desert you.(" + modId + " is loaded)"));
+                return;
             }
         }
 
